@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ふたりの同期アルバムカレンダー</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f7f9fa;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 950px;
+            background: white;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        h1 {
+            text-align: center;
+            color: #4a4a4a;
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        .header-status {
+            display: flex;
+            gap: 20px;
+            background: #fff0f2;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            align-items: center;
+            justify-content: space-around;
+        }
+        .status-box { text-align: center; }
+        .status-box span { display: block; font-size: 12px; color: #666; }
+        .status-box div { font-size: 18px; font-weight: bold; color: #ff7675; margin-top: 5px; }
+        .mvp-photo-area {
+            text-align: center;
+            border-left: 2px dashed #ff7675;
+            padding-left: 20px;
+        }
+        .mvp-thumb {
+            width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+        .nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .nav button {
+            padding: 8px 16px;
+            background: #ff7675;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-capsule { background: #6c5ce7 !important; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        th, td {
+            border: 1px solid #eee;
+            padding: 6px;
+            vertical-align: top;
+            height: 110px;
+        }
+        th {
+            background: #fff5f5;
+            padding: 10px 0;
+            color: #ff7675;
+        }
+        .day-cell {
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-radius: 4px;
+        }
+        .day-cell:hover {
+            transform: scale(1.02);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .day-num { font-weight: bold; font-size: 14px; }
+        .day-summary {
+            margin-top: 5px; font-size: 11px; color: #555;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            background: rgba(255,255,255,0.7); padding: 2px 4px; border-radius: 3px;
+        }
+        .media-badge {
+            display: inline-block; margin-top: 5px; font-size: 10px;
+            background: #ffeaa7; padding: 1px 5px; border-radius: 10px; color: #d63031;
+        }
+        .surprise-badge {
+            display: inline-block; margin-top: 5px; font-size: 10px;
+            background: #fdcb6e; padding: 1px 5px; border-radius: 10px; color: white; font-weight: bold;
+        }
+        .other-month { color: #ccc; }
+
+        /* モーダル */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 100;
+        }
+        .modal-content {
+            background: white; padding: 25px; border-radius: 12px;
+            width: 90%; max-width: 450px; max-height: 85vh; overflow-y: auto;
+        }
+        .modal h3 { margin-top: 0; border-bottom: 2px solid #ff7675; padding-bottom: 5px; }
+        textarea {
+            width: 100%; height: 80px; margin: 10px 0;
+            box-sizing: border-box; padding: 8px; border: 1px solid #ddd; border-radius: 6px;
+        }
+        .color-picker { display: flex; gap: 10px; margin: 12px 0; }
+        .color-btn { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+        .color-btn.selected { border-color: #333; }
+        
+        #previewArea img, #previewArea video {
+            width: 100%; max-height: 200px; object-fit: contain; margin-top: 10px; border-radius: 6px;
+        }
+        .mvp-vote-btn {
+            background: #fff0f2; border: 1px solid #ff7675; color: #ff7675;
+            padding: 5px 10px; border-radius: 20px; cursor: pointer; font-size: 12px; margin-top: 10px;
+        }
+        .mvp-vote-btn.voted { background: #ff7675; color: white; }
+
+        .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-btns button { flex: 1; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-save { background: #2ed573; color: white; }
+        .btn-del { background: #ff4757; color: white; }
+        .btn-close { background: #747d8c; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>ふたりの同期思い出カレンダー</h1>
+    
+    <div class="header-status">
+        <div class="status-box">
+            <span>今月の思い出登録数</span>
+            <div id="monthlyCount">0 日分</div>
+        </div>
+        <div class="mvp-photo-area" id="mvpArea">
+            <span>🏆 今月のMVP思い出ショット</span>
+            <div style="margin-top:5px;" id="mvpContent">データ読み込み中...</div>
+        </div>
+    </div>
+    
+    <div class="nav">
+        <button onclick="changeMonth(-1)">◀ 前の月</button>
+        <button class="btn-capsule" onclick="openTimeCapsule()">✨ 思い出タイムカプセル</button>
+        <h2 id="calTitle">読み込み中...</h2>
+        <button onclick="changeMonth(1)">次の月 ▶</button>
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th>土</th>
+            </tr>
+        </thead>
+        <tbody id="calBody"></tbody>
+    </table>
+</div>
+
+<div class="modal" id="dayModal">
+    <div class="modal-content">
+        <h3 id="modalDate">日付</h3>
+        
+        <div id="surpriseOpenedContent" style="display:none; background:#fff9eb; padding:10px; border-radius:6px; margin-bottom:10px; border:1px solid #f39c12;">
+            <b style="color:#e67e22;">🎁 開封されたサプライズ！</b>
+            <p id="surpriseOpenedText" style="margin:5px 0 0 0; font-size:14px;"></p>
+        </div>
+
+        <div id="mainFormArea">
+            <label style="font-weight:bold; font-size:14px;">📝 今日あったこと（日記）</label>
+            <textarea id="diaryText" placeholder="例：記念日デート！水族館にいったよ"></textarea>
+            
+            <label style="font-size:13px; color:#e67e22; cursor:pointer; display:inline-flex; align-items:center; margin-bottom:10px;">
+                <input type="checkbox" id="isSurprise"> 🎁 秘密のメッセージにする（相手が開くまで内緒）
+            </label>
+        </div>
+        
+        <label style="font-weight:bold; font-size:14px; display:block; margin-top:10px;">🎨 この日の気分カラー</label>
+        <div class="color-picker" id="colorPicker"></div>
+        
+        <label style="font-weight:bold; font-size:14px; display:block; margin-top:10px;">📸 写真・動画を追加</label>
+        <input type="file" id="fileInput" accept="image/*,video/*" onchange="handleFile(this)">
+        
+        <div id="previewArea"></div>
+        <button id="mvpVoteBtn" class="mvp-vote-btn" onclick="toggleMvpVote()" style="display:none;">❤ 今月のMVP候補にする</button>
+        
+        <div class="modal-btns">
+            <button class="btn-save" onclick="saveDayData()">保存する</button>
+            <button class="btn-del" onclick="deleteDayData()">消去</button>
+            <button class="btn-close" onclick="closeModal()">閉じる</button>
+        </div>
+    </div>
+</div>
+
+<!-- Firebase SDK のインポート -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getFirestore, doc, onSnapshot, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+// const firebaseConfig = {
+  apiKey: "AIzaSyBTvFVq3MhrdKh0UI58vmP0yEL46dCBbyI",
+  authDomain: "hutarikarenda.firebaseapp.com",
+  projectId: "hutarikarenda",
+  storageBucket: "hutarikarenda.firebasestorage.app",
+  messagingSenderId: "28749787484",
+  appId: "1:28749787484:web:18aab751d604d03a69d199",
+  measurementId: "G-M3ST6R1N32"
+};
+
+// Firebaseの初期化
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const COLORS = ['#ffffff', '#fff0f2', '#f0f7ff', '#fefdf0', '#f1fbf4'];
+let memoryData = {};
+
+let today = new Date();
+let curYear = today.getFullYear();
+let curMonth = today.getMonth();
+let selectedDateStr = "";
+let currentBase64Media = "";
+let currentMediaType = "";
+let selectedColor = '#ffffff';
+let isMvpVoted = false;
+
+// サーバーからデータをリアルタイムに自動取得する(同期の核)
+onSnapshot(doc(db, "apps", "calendarData"), (docSnap) => {
+    if (docSnap.exists()) {
+        memoryData = docSnap.data().data || {};
+    } else {
+        memoryData = {};
+    }
+    generateCalendar(curYear, curMonth);
+});
+
+function generateCalendar(year, month) {
+    document.getElementById('calTitle').innerText = `${year}年 ${month + 1}月`;
+    const tbody = document.getElementById('calBody');
+    tbody.innerHTML = "";
+    
+    let firstDay = new Date(year, month, 1);
+    let startOffset = firstDay.getDay();
+    let cursor = new Date(year, month, 1 - startOffset);
+    
+    let monthlyCount = 0;
+    let mvpTarget = null;
+    
+    for (let w = 0; w < 6; w++) {
+        if (w > 0 && cursor.getMonth() !== month) break;
+        let tr = document.createElement('tr');
+        
+        for (let d = 0; d < 7; d++) {
+            let td = document.createElement('td');
+            td.className = "day-cell";
+            if (cursor.getMonth() !== month) td.classList.add('other-month');
+            
+            const dStr = formatDate(cursor);
+            
+            let num = document.createElement('div');
+            num.className = "day-num";
+            num.innerText = cursor.getDate();
+            td.appendChild(num);
+            
+            if (memoryData[dStr]) {
+                const data = memoryData[dStr];
+                td.style.backgroundColor = data.color || '#ffffff';
+                
+                if (cursor.getMonth() === month) {
+                    monthlyCount++;
+                    if (data.isMvp && data.media && !mvpTarget) {
+                        mvpTarget = data;
+                    }
+                }
+                
+                if (data.isSurprise) {
+                    let badge = document.createElement('div');
+                    badge.className = "surprise-badge";
+                    badge.innerText = "🎁 サプライズ";
+                    td.appendChild(badge);
+                } else if (data.text) {
+                    let summary = document.createElement('div');
+                    summary.className = "day-summary";
+                    summary.innerText = data.text;
+                    td.appendChild(summary);
+                }
+                
+                if (data.media) {
+                    let badge = document.createElement('div');
+                    badge.className = "media-badge";
+                    badge.innerText = data.mediaType.startsWith('image') ? '📷 写真あり' : '🎬 動画あり';
+                    td.appendChild(badge);
+                }
+            }
+            
+            td.onclick = (function(str) { return function() { openModal(str); } })(dStr);
+            tr.appendChild(td);
+            cursor.setDate(cursor.getDate() + 1);
+        }
+        tbody.appendChild(tr);
+    }
+    
+    document.getElementById('monthlyCount').innerText = `${monthlyCount} 日分`;
+    const mvpContent = document.getElementById('mvpContent');
+    if (mvpTarget) {
+        if (mvpTarget.mediaType.startsWith('image')) {
+            mvpContent.innerHTML = `<img src="${mvpTarget.media}" class="mvp-thumb">`;
+        } else {
+            mvpContent.innerHTML = `<video src="${mvpTarget.media}" class="mvp-thumb"></video>`;
+        }
+    } else {
+        mvpContent.innerHTML = "まだ投票がありません";
+    }
+}
+
+function formatDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+window.changeMonth = function(dir) {
+    curMonth += dir;
+    if (curMonth > 11) { curMonth = 0; curYear++; }
+    else if (curMonth < 0) { curMonth = 11; curYear--; }
+    generateCalendar(curYear, curMonth);
+}
+
+window.openModal = function(dateStr) {
+    selectedDateStr = dateStr;
+    document.getElementById('modalDate').innerText = `${dateStr} の思い出`;
+    
+    const data = memoryData[dateStr] || { text: "", color: "#ffffff", media: "", mediaType: "", isSurprise: false, isMvp: false };
+    
+    const surpriseBox = document.getElementById('surpriseOpenedContent');
+    const formArea = document.getElementById('mainFormArea');
+    
+    if (data.isSurprise) {
+        surpriseBox.style.display = "block";
+        document.getElementById('surpriseOpenedText').innerText = data.text;
+        formArea.style.display = "none";
+    } else {
+        surpriseBox.style.display = "none";
+        formArea.style.display = "block";
+    }
+    
+    document.getElementById('diaryText').value = data.text;
+    document.getElementById('isSurprise').checked = data.isSurprise || false;
+    currentBase64Media = data.media || "";
+    currentMediaType = data.mediaType || "";
+    selectedColor = data.color || "#ffffff";
+    isMvpVoted = data.isMvp || false;
+    document.getElementById('fileInput').value = "";
+    
+    const picker = document.getElementById('colorPicker');
+    picker.innerHTML = "";
+    COLORS.forEach(color => {
+        let btn = document.createElement('button');
+        btn.className = "color-btn";
+        btn.style.backgroundColor = color;
+        if (color === selectedColor) btn.classList.add('selected');
+        btn.onclick = function() {
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedColor = color;
+        };
+        picker.appendChild(btn);
+    });
+    
+    renderPreview();
+    updateMvpButtonVisibility();
+    document.getElementById('dayModal').style.display = 'flex';
+}
+
+window.closeModal = function() { document.getElementById('dayModal').style.display = 'none'; }
+
+window.handleFile = function(input) {
+    const file = input.files[0];
+    if (!file) return;
+    
+    // データ容量制限対策（目安200KB超えたら警告）
+    if(file.size > 250000) {
+         alert("ふたつのお願い：無料データベースの容量上限を守るため、写真はスクショにするか、画質を少し落としたものをアップロードしてね！");
+         input.value = "";
+         return;
+    }
+    
+    currentMediaType = file.type;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        currentBase64Media = e.target.result;
+        renderPreview();
+        updateMvpButtonVisibility();
+    };
+    reader.readAsDataURL(file);
+}
+
+function renderPreview() {
+    const area = document.getElementById('previewArea');
+    area.innerHTML = "";
+    if (!currentBase64Media) return;
+    
+    if (currentMediaType.startsWith('image')) {
+        let img = document.createElement('img');
+        img.src = currentBase64Media;
+        area.appendChild(img);
+    } else if (currentMediaType.startsWith('video')) {
+        let vid = document.createElement('video');
+        vid.src = currentBase64Media;
+        vid.controls = true;
+        area.appendChild(vid);
+    }
+}
+
+function updateMvpButtonVisibility() {
+    const btn = document.getElementById('mvpVoteBtn');
+    if (currentBase64Media) {
+        btn.style.display = "block";
+        if (isMvpVoted) {
+            btn.classList.add('voted');
+            btn.innerText = "❤ 今月のMVPに決定中！";
+        } else {
+            btn.classList.remove('voted');
+            btn.innerText = "❤ 今月のMVP候補にする";
+        }
+    } else {
+        btn.style.display = "none";
+    }
+}
+
+window.toggleMvpVote = function() {
+    isMvpVoted = !isMvpVoted;
+    if (isMvpVoted) {
+        const prefix = selectedDateStr.substring(0, 7);
+        for (let key in memoryData) {
+            if (key.startsWith(prefix)) {
+                memoryData[key].isMvp = false;
+            }
+        }
+    }
+    updateMvpButtonVisibility();
+}
+
+// サーバー（Firebase）へデータを保存する処理
+window.saveDayData = async function() {
+    memoryData[selectedDateStr] = {
+        text: document.getElementById('diaryText').value,
+        color: selectedColor,
+        media: currentBase64Media,
+        mediaType: currentMediaType,
+        isSurprise: document.getElementById('isSurprise').checked,
+        isMvp: isMvpVoted
+    };
+    
+    await setDoc(doc(db, "apps", "calendarData"), { data: memoryData });
+    closeModal();
+}
+
+// サーバーからデータを削除する処理
+window.deleteDayData = async function() {
+    if (memoryData[selectedDateStr]) {
+        delete memoryData[selectedDateStr];
+        await setDoc(doc(db, "apps", "calendarData"), { data: memoryData });
+    }
+    closeModal();
+}
+
+window.openTimeCapsule = function() {
+    const keys = Object.keys(memoryData);
+    if (keys.length === 0) {
+        alert("まだ思い出がありません。");
+        return;
+    }
+    const randomKey = keys[Math.floor(Math.random() * keys.length)];
+    alert(`✨ タイムカプセル発動！ ✨\n\n【日付】 ${randomKey}\n\nカレンダーのその日を開いてみよう！`);
+    
+    const [y, m, d] = randomKey.split('-').map(Number);
+    curYear = y;
+    curMonth = m - 1;
+    generateCalendar(curYear, curMonth);
+    openModal(randomKey);
+}
+</script>
+</body>
+</html>
